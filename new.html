@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>REVOLUTION • Govt Exam Library • 120 Seats</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css"/>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .seat { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+    .seat.available:hover { transform: scale(1.15); box-shadow: 0 0 0 6px rgb(16 185 129); }
+    .nav-link.active { background-color: #1e40af; color: white; border-radius: 9999px; }
+    .modal { animation: modalPop 0.3s ease-out; }
+    @keyframes modalPop { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+    .days-left { font-weight: 600; }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100">
+
+<div class="flex h-screen overflow-hidden">
+  <!-- Sidebar -->
+  <div class="w-72 bg-zinc-900 border-r border-zinc-800 flex flex-col">
+    <div class="p-6 border-b border-zinc-800">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-3xl flex items-center justify-center text-3xl">📒</div>
+        <div>
+          <h1 class="text-3xl font-bold">Revolution Library</h1>
+          <p class="text-emerald-400 text-sm">Govt Exam Prep • Haryana</p>
+          <p class="text-xs text-zinc-500">120 Seats</p>
+        </div>
+      </div>
+    </div>
+    <div class="flex-1 p-4 space-y-1 overflow-y-auto">
+      <a onclick="navigate(0)" class="nav-link active flex items-center gap-3 px-4 py-3" id="nav-0"><i class="fas fa-chart-line w-5"></i> Dashboard</a>
+      <a onclick="navigate(1)" class="nav-link flex items-center gap-3 px-4 py-3" id="nav-1"><i class="fas fa-users w-5"></i> Students</a>
+      <a onclick="navigate(2)" class="nav-link flex items-center gap-3 px-4 py-3" id="nav-2"><i class="fas fa-chair w-5"></i> Seat Management</a>
+      <a onclick="navigate(3)" class="nav-link flex items-center gap-3 px-4 py-3" id="nav-3"><i class="fas fa-rupee-sign w-5"></i> Fee Management</a>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="flex-1 flex flex-col">
+    <div class="h-16 bg-zinc-900 border-b border-zinc-800 px-8 flex items-center justify-between">
+      <input id="global-search" type="text" placeholder="Search student name or phone..." 
+             class="bg-zinc-800 border border-zinc-700 rounded-3xl px-6 py-3 w-96 focus:outline-none focus:border-blue-500"
+             onkeyup="if(event.key==='Enter') globalSearch()">
+    </div>
+
+    <div class="flex-1 overflow-auto p-8" id="main-content">
+
+      <!-- DASHBOARD -->
+      <div id="page-0">
+        <h1 class="text-4xl font-bold mb-8">Dashboard</h1>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-6 mb-10">
+          <div class="bg-zinc-900 rounded-3xl p-6">
+            <div class="text-5xl font-bold" id="dash-students">0</div>
+            <div class="text-zinc-400">Total Students</div>
+          </div>
+          <div class="bg-zinc-900 rounded-3xl p-6">
+            <div class="text-5xl font-bold text-emerald-400" id="dash-occupied">0</div>
+            <div class="text-zinc-400">Seats Occupied</div>
+          </div>
+          <div class="bg-zinc-900 rounded-3xl p-6">
+            <div class="text-5xl font-bold text-emerald-400" id="dash-collected">₹0</div>
+            <div class="text-zinc-400">Fees Collected</div>
+          </div>
+          <div class="bg-zinc-900 rounded-3xl p-6">
+            <div class="text-5xl font-bold" id="dash-monthly">0</div>
+            <div class="text-zinc-400">Monthly Students</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-12 gap-6">
+          <div class="col-span-8 bg-zinc-900 rounded-3xl p-6">
+            <canvas id="revenueChart" class="h-72"></canvas>
+          </div>
+          <div class="col-span-4 bg-zinc-900 rounded-3xl p-6">
+            <canvas id="seatPieChart" class="h-72"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- STUDENTS -->
+      <div id="page-1" class="hidden">
+        <div class="flex justify-between mb-6">
+          <h1 class="text-4xl font-bold">Students</h1>
+          <button onclick="showAddStudentModal()" class="bg-blue-600 px-6 py-3 rounded-3xl flex items-center gap-2">
+            <i class="fas fa-plus"></i> Add Student
+          </button>
+        </div>
+        <div class="bg-zinc-900 rounded-3xl overflow-hidden">
+          <table class="w-full" id="students-table"></table>
+        </div>
+      </div>
+
+      <!-- SEATS -->
+      <div id="page-2" class="hidden">
+        <h1 class="text-4xl font-bold mb-6">Seat Management • 120 Seats</h1>
+        <div class="flex justify-between mb-6">
+          <button onclick="bookRandomSeat()" class="bg-emerald-600 px-6 py-3 rounded-3xl">🎲 Book Random Seat</button>
+          <button onclick="resetSeats()" class="bg-zinc-700 px-6 py-3 rounded-3xl">Reset All Seats</button>
+        </div>
+        <div class="bg-zinc-900 p-8 rounded-3xl border border-zinc-800">
+          <div id="seat-map" class="grid grid-cols-10 gap-4 max-w-6xl mx-auto"></div>
+        </div>
+      </div>
+
+      <!-- FEES -->
+      <div id="page-3" class="hidden">
+        <h1 class="text-4xl font-bold mb-6">Fee Management</h1>
+        <button onclick="showRecordPaymentModal()" class="mb-6 bg-emerald-600 px-6 py-3 rounded-3xl flex items-center gap-2">
+          <i class="fas fa-plus"></i> Record Payment
+        </button>
+        <div class="bg-zinc-900 rounded-3xl overflow-hidden">
+          <table class="w-full" id="fees-table"></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modals -->
+<div id="seat-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+  <div class="bg-zinc-900 rounded-3xl w-full max-w-2xl p-8 modal">
+    <div class="flex justify-between items-center mb-6">
+      <h2 class="text-2xl font-bold" id="modal-seat-no">Seat 1</h2>
+      <button onclick="hideSeatModal()" class="text-3xl text-zinc-400 hover:text-white">×</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<!-- ADD/EDIT STUDENT MODAL -->
+<div id="add-student-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+  <div class="bg-zinc-900 rounded-3xl w-full max-w-lg p-8 modal">
+    <div class="flex justify-between items-center mb-6">
+      <h2 class="text-2xl font-bold" id="student-modal-title">Add Student</h2>
+      <button onclick="hideAddStudentModal()" class="text-3xl text-zinc-400 hover:text-white">×</button>
+    </div>
+    <div class="space-y-5">
+      <input id="s-name" placeholder="Student Full Name" class="w-full bg-zinc-800 rounded-3xl px-5 py-4">
+      <input id="s-father" placeholder="Father's Name" class="w-full bg-zinc-800 rounded-3xl px-5 py-4">
+      <input id="s-phone" placeholder="Phone Number" class="w-full bg-zinc-800 rounded-3xl px-5 py-4">
+      
+      <div class="grid grid-cols-3 gap-4">
+        <select id="s-subscription" class="w-full bg-zinc-800 rounded-3xl px-5 py-4">
+          <option value="monthly">Monthly</option>
+          <option value="yearly">Yearly</option>
+        </select>
+        <select id="s-months" class="w-full bg-zinc-800 rounded-3xl px-5 py-4">
+          <option value="3">3 Months</option>
+          <option value="6" selected>6 Months</option>
+          <option value="12">12 Months</option>
+        </select>
+        <input id="s-joining" type="date" class="w-full bg-zinc-800 rounded-3xl px-5 py-4">
+      </div>
+
+      <button onclick="saveStudent()" class="w-full bg-blue-600 py-4 rounded-3xl text-lg">Save Student</button>
+    </div>
+  </div>
+</div>
+
+<!-- PAYMENT MODAL -->
+<div id="payment-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+  <div class="bg-zinc-900 rounded-3xl w-full max-w-md p-8 modal">
+    <div class="flex justify-between items-center mb-6">
+      <h2 class="text-2xl font-bold">Record Payment</h2>
+      <button onclick="hidePaymentModal()" class="text-3xl text-zinc-400 hover:text-white">×</button>
+    </div>
+    <select id="payment-student-select" class="w-full bg-zinc-800 rounded-3xl px-5 py-4 mb-6"></select>
+    <input id="payment-amount" type="number" placeholder="Amount ₹" class="w-full bg-zinc-800 rounded-3xl px-5 py-4 mb-6 text-3xl font-bold">
+    <input id="payment-month" type="month" class="w-full bg-zinc-800 rounded-3xl px-5 py-4">
+    <button onclick="confirmPayment()" class="w-full mt-6 bg-emerald-600 py-4 rounded-3xl text-lg">Confirm Payment</button>
+  </div>
+</div>
+
+<script>
+// ==================== DATA ====================
+let students = JSON.parse(localStorage.getItem('revolution_students')) || [];
+let seats = JSON.parse(localStorage.getItem('revolution_seats')) || Array.from({length: 120}, (_, i) => ({
+  id: i+1, occupied: false, studentId: null
+}));
+
+let revenueChart, seatPieChart;
+let currentSeatId = null;
+let currentEditingStudentId = null;
+
+// ==================== DATE CALCULATIONS ====================
+function calculateEndDate(joiningDate, months) {
+  if (!joiningDate) return '-';
+  const date = new Date(joiningDate);
+  date.setMonth(date.getMonth() + parseInt(months));
+  return date.toISOString().slice(0,10);
+}
+
+function calculateDaysLeft(joiningDate, months) {
+  if (!joiningDate) return 0;
+  const endDate = new Date(joiningDate);
+  endDate.setMonth(endDate.getMonth() + parseInt(months));
+  const today = new Date();
+  const diffTime = endDate - today;
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  return diffDays > 0 ? diffDays : 0;
+}
+
+function getDaysLeftColor(days) {
+  if (days <= 15) return 'text-red-500';
+  if (days <= 30) return 'text-orange-500';
+  return 'text-emerald-500';
+}
+
+// ==================== CHARTS ====================
+function initCharts() {
+  revenueChart = new Chart(document.getElementById('revenueChart'), {
+    type: 'line',
+    data: { labels: ['Jan','Feb','Mar','Apr','May','Jun'], datasets: [{ label: 'Revenue (₹)', data: [12500, 18900, 21500, 16800, 23400, 27800], borderColor: '#10b981', tension: 0.4 }] },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+  });
+
+  seatPieChart = new Chart(document.getElementById('seatPieChart'), {
+    type: 'doughnut',
+    data: { labels: ['Occupied', 'Available'], datasets: [{ data: [0, 120], backgroundColor: ['#ef4444', '#10b981'] }] },
+    options: { responsive: true }
+  });
+}
+
+function updateCharts() {
+  const occupied = seats.filter(s => s.occupied).length;
+  seatPieChart.data.datasets[0].data = [occupied, 120 - occupied];
+  seatPieChart.update();
+}
+
+// ==================== RENDER FUNCTIONS ====================
+function renderSeatMap() {
+  const container = document.getElementById('seat-map');
+  container.innerHTML = seats.map(seat => {
+    const student = seat.studentId ? students.find(s => s.id === seat.studentId) : null;
+    return `
+      <div onclick="openSeatModal(${seat.id})" class="seat w-14 h-14 flex flex-col items-center justify-center rounded-3xl cursor-pointer text-sm font-bold border-2 
+        ${seat.occupied ? 'bg-red-500 border-red-600 text-white' : 'bg-emerald-500 border-emerald-600 text-white available'}">
+        <div>${seat.id}</div>
+        ${student ? `<div class="text-[10px] opacity-90">${student.name.split(" ")[0]}</div>` : ''}
+      </div>`;
+  }).join('');
+}
+
+function renderStudentsTable() {
+  let html = `<thead class="bg-zinc-800"><tr>
+    <th class="p-6 text-left">Name</th>
+    <th class="p-6 text-left">Father</th>
+    <th class="p-6 text-left">Phone</th>
+    <th class="p-6 text-left">Joining</th>
+    <th class="p-6 text-left">Duration</th>
+    <th class="p-6 text-left">End Date</th>
+    <th class="p-6 text-left">Days Left</th>
+    <th class="p-6 text-left">Type</th>
+    <th class="p-6 text-center">Action</th>
+  </tr></thead><tbody>`;
+  
+  students.forEach(s => {
+    const endDate = calculateEndDate(s.joiningDate, s.months);
+    const daysLeft = calculateDaysLeft(s.joiningDate, s.months);
+    const color = getDaysLeftColor(daysLeft);
+
+    html += `<tr class="border-b border-zinc-700 hover:bg-zinc-800">
+      <td class="p-6">${s.name}</td>
+      <td class="p-6">${s.father || '-'}</td>
+      <td class="p-6">${s.phone}</td>
+      <td class="p-6">${s.joiningDate || '-'}</td>
+      <td class="p-6">${s.months} Months</td>
+      <td class="p-6">${endDate}</td>
+      <td class="p-6"><span class="days-left ${color}">${daysLeft} days</span></td>
+      <td class="p-6 capitalize">${s.subscription}</td>
+      <td class="p-6 text-center">
+        <button onclick="editStudent(${s.id})" class="text-blue-400 mr-4">Edit</button>
+        <button onclick="deleteStudent(${s.id})" class="text-red-400">Delete</button>
+      </td>
+    </tr>`;
+  });
+  html += `</tbody>`;
+  document.getElementById('students-table').innerHTML = html;
+}
+
+function renderFeesTable() {
+  let html = `<thead class="bg-zinc-800"><tr>
+    <th class="p-6 text-left">Student</th>
+    <th class="p-6 text-left">Type</th>
+    <th class="p-6 text-left">Total Paid</th>
+    <th class="p-6 text-center">Action</th>
+  </tr></thead><tbody>`;
+  
+  students.forEach(s => {
+    html += `<tr class="border-b border-zinc-700 hover:bg-zinc-800">
+      <td class="p-6">${s.name}</td>
+      <td class="p-6 capitalize">${s.subscription}</td>
+      <td class="p-6">₹${s.totalPaid || 0}</td>
+      <td class="p-6 text-center"><button onclick="recordPaymentForStudent(${s.id})" class="bg-emerald-600 px-6 py-2 rounded-3xl text-sm">Pay</button></td>
+    </tr>`;
+  });
+  html += `</tbody>`;
+  document.getElementById('fees-table').innerHTML = html;
+}
+
+function updateDashboard() {
+  const occupied = seats.filter(s => s.occupied).length;
+  document.getElementById('dash-students').textContent = students.length;
+  document.getElementById('dash-occupied').textContent = occupied;
+  document.getElementById('dash-collected').textContent = '₹' + students.reduce((a, s) => a + (s.totalPaid||0), 0);
+  document.getElementById('dash-monthly').textContent = students.filter(s => s.subscription === 'monthly').length;
+  updateCharts();
+}
+
+// ==================== MODALS ====================
+function openSeatModal(seatId) {
+  currentSeatId = seatId;
+  const seat = seats.find(s => s.id === seatId);
+  const student = seat.studentId ? students.find(s => s.id === seat.studentId) : null;
+
+  let html = '';
+  if (seat.occupied && student) {
+    const endDate = calculateEndDate(student.joiningDate, student.months);
+    const daysLeft = calculateDaysLeft(student.joiningDate, student.months);
+    const color = getDaysLeftColor(daysLeft);
+
+    html = `
+      <div class="bg-zinc-800 rounded-3xl p-6 mb-6 space-y-3">
+        <h3 class="font-semibold text-lg">Seat ${seatId} - Occupied</h3>
+        <p><strong>Name:</strong> ${student.name}</p>
+        <p><strong>Father:</strong> ${student.father || '-'}</p>
+        <p><strong>Phone:</strong> ${student.phone}</p>
+        <p><strong>Joining:</strong> ${student.joiningDate}</p>
+        <p><strong>Duration:</strong> ${student.months} Months</p>
+        <p><strong>End Date:</strong> ${endDate}</p>
+        <p><strong>Days Left:</strong> <span class="days-left ${color}">${daysLeft} days</span></p>
+        <p><strong>Type:</strong> ${student.subscription}</p>
+      </div>
+      <button onclick="removeStudentFromSeat()" class="w-full bg-red-600 py-4 rounded-3xl text-lg font-medium">Remove Student from Seat</button>`;
+  } else {
+    html = `
+      <h3 class="mb-4 font-semibold">Assign Student to Seat ${seatId}</h3>
+      <select id="assign-student-select" class="w-full bg-zinc-800 rounded-3xl px-5 py-4 mb-6">
+        ${students.length ? students.map(s => `<option value="${s.id}">${s.name} (${s.phone})</option>`).join('') : '<option>No students available</option>'}
+      </select>
+      <button onclick="assignStudentToSeat()" class="w-full bg-emerald-600 py-4 rounded-3xl text-lg font-medium">Book This Seat</button>`;
+  }
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal-seat-no').textContent = `Seat ${seatId}`;
+  document.getElementById('seat-modal').classList.remove('hidden');
+}
+
+function hideSeatModal() { document.getElementById('seat-modal').classList.add('hidden'); }
+
+function showAddStudentModal(edit = null) {
+  currentEditingStudentId = edit ? edit.id : null;
+  document.getElementById('student-modal-title').textContent = edit ? "Edit Student" : "Add New Student";
+  document.getElementById('s-name').value = edit ? edit.name : '';
+  document.getElementById('s-father').value = edit ? edit.father : '';
+  document.getElementById('s-phone').value = edit ? edit.phone : '';
+  document.getElementById('s-subscription').value = edit ? edit.subscription : 'monthly';
+  document.getElementById('s-months').value = edit ? edit.months : 6;
+  document.getElementById('s-joining').value = edit && edit.joiningDate ? edit.joiningDate : new Date().toISOString().slice(0,10);
+  document.getElementById('add-student-modal').classList.remove('hidden');
+}
+
+function hideAddStudentModal() { document.getElementById('add-student-modal').classList.add('hidden'); }
+
+function showRecordPaymentModal() {
+  const select = document.getElementById('payment-student-select');
+  select.innerHTML = students.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  document.getElementById('payment-modal').classList.remove('hidden');
+}
+
+function hidePaymentModal() { document.getElementById('payment-modal').classList.add('hidden'); }
+
+// ==================== ACTIONS ====================
+function assignStudentToSeat() {
+  const studentId = parseInt(document.getElementById('assign-student-select').value);
+  if (!studentId) return alert("No student selected!");
+  const seat = seats.find(s => s.id === currentSeatId);
+  seat.occupied = true;
+  seat.studentId = studentId;
+  saveData();
+  hideSeatModal();
+  renderSeatMap();
+  updateDashboard();
+  alert("✅ Seat booked successfully!");
+}
+
+function removeStudentFromSeat() {
+  if (!confirm("Remove student from this seat?")) return;
+  const seat = seats.find(s => s.id === currentSeatId);
+  seat.occupied = false;
+  seat.studentId = null;
+  saveData();
+  hideSeatModal();
+  renderSeatMap();
+  updateDashboard();
+}
+
+function saveStudent() {
+  const name = document.getElementById('s-name').value.trim();
+  const father = document.getElementById('s-father').value.trim();
+  const phone = document.getElementById('s-phone').value.trim();
+  const subscription = document.getElementById('s-subscription').value;
+  const months = parseInt(document.getElementById('s-months').value);
+  const joiningDate = document.getElementById('s-joining').value;
+
+  if (!name || !phone) return alert("Name and Phone are required!");
+
+  if (currentEditingStudentId) {
+    const stu = students.find(s => s.id === currentEditingStudentId);
+    Object.assign(stu, {name, father, phone, subscription, months, joiningDate});
+  } else {
+    students.push({ id: Date.now(), name, father, phone, subscription, months, joiningDate, totalPaid: 0, payments: [] });
+  }
+  saveData();
+  hideAddStudentModal();
+  renderStudentsTable();
+  updateDashboard();
+}
+
+function editStudent(id) {
+  const student = students.find(s => s.id === id);
+  if (student) showAddStudentModal(student);
+}
+
+function deleteStudent(id) {
+  if (confirm("Delete this student?")) {
+    students = students.filter(s => s.id !== id);
+    seats.forEach(s => { 
+      if (s.studentId === id) { s.occupied = false; s.studentId = null; } 
+    });
+    saveData();
+    renderStudentsTable();
+    renderSeatMap();
+    updateDashboard();
+  }
+}
+
+function recordPaymentForStudent(id) {
+  const student = students.find(s => s.id === id);
+  if (student) {
+    document.getElementById('payment-student-select').value = id;
+    showRecordPaymentModal();
+  }
+}
+
+function confirmPayment() {
+  const id = parseInt(document.getElementById('payment-student-select').value);
+  const amount = parseInt(document.getElementById('payment-amount').value);
+  if (!id || !amount) return alert("Select student and amount");
+  
+  const student = students.find(s => s.id === id);
+  student.totalPaid = (student.totalPaid || 0) + amount;
+  saveData();
+  hidePaymentModal();
+  renderFeesTable();
+  updateDashboard();
+  alert(`✅ ₹${amount} recorded successfully!`);
+}
+
+function bookRandomSeat() {
+  const free = seats.filter(s => !s.occupied);
+  if (!free.length) return alert("All seats are occupied!");
+  openSeatModal(free[Math.floor(Math.random() * free.length)].id);
+}
+
+function resetSeats() {
+  if (confirm("Reset all 120 seats?")) {
+    seats.forEach(s => { s.occupied = false; s.studentId = null; });
+    saveData();
+    renderSeatMap();
+    updateDashboard();
+  }
+}
+
+function globalSearch() {
+  const term = document.getElementById('global-search').value.toLowerCase().trim();
+  if (!term) return;
+  const found = students.filter(s => s.name.toLowerCase().includes(term) || s.phone.includes(term));
+  if (found.length) {
+    alert(`Found ${found.length} students\n\nFirst: ${found[0].name}`);
+    navigate(1);
+  } else alert("No student found");
+}
+
+function saveData() {
+  localStorage.setItem('revolution_students', JSON.stringify(students));
+  localStorage.setItem('revolution_seats', JSON.stringify(seats));
+}
+
+function navigate(page) {
+  document.querySelectorAll('#main-content > div').forEach(d => d.classList.add('hidden'));
+  document.getElementById(`page-${page}`).classList.remove('hidden');
+  
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  document.getElementById(`nav-${page}`).classList.add('active');
+
+  if (page === 1) renderStudentsTable();
+  if (page === 2) renderSeatMap();
+  if (page === 3) renderFeesTable();
+  if (page === 0) updateDashboard();
+}
+
+// ==================== INIT ====================
+window.onload = () => {
+  initCharts();
+  navigate(1);        // Start on Students page to see Days Left
+  renderSeatMap();
+  updateDashboard();
+};
+</script>
+</body>
+</html>
